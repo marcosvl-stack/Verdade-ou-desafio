@@ -456,6 +456,18 @@ main.in>*:nth-child(3){animation-delay:.04s}main.in>*:nth-child(4){animation-del
 @keyframes drop{from{opacity:0;transform:translate(-50%,-14px)}to{opacity:1;transform:translate(-50%,0)}}
 @keyframes fade{from{opacity:0}to{opacity:1}}
 @keyframes fall{to{transform:translateY(110vh) rotate(540deg)}}
+.duel{border:2px solid var(--v);background:linear-gradient(160deg,var(--card),#ffffff08);box-shadow:0 0 0 4px #ffffff1f,0 12px 30px #0005}
+.dvrow{display:flex;align-items:center;justify-content:space-around;gap:6px;margin-top:10px}
+.dv{text-align:center;flex:1;min-width:0}
+.dv .av{width:76px;height:76px;font-size:40px;margin-bottom:6px}
+.dv.w .av{box-shadow:0 0 0 5px var(--v),0 0 24px var(--v)}
+.dv.t .av{box-shadow:0 0 0 4px var(--d)}
+.dv b{display:block;font-size:19px;word-break:break-word}
+.dv small{display:inline-block;margin-top:6px;padding:3px 11px;border-radius:999px;font-weight:800;font-size:11px;letter-spacing:.6px;color:#fff}
+.dv.w small{background:var(--v)}.dv.t small{background:var(--d)}
+.arr{font-size:30px;animation:nudge 1s ease-in-out infinite}
+.pl.wr{box-shadow:0 0 0 3px var(--v)}
+@keyframes nudge{50%{transform:translateX(6px)}}
 </style>
 </head>
 <body>
@@ -525,7 +537,7 @@ function openWS(cb){
  ws.onopen=function(){if(tok)send({t:'resume',token:tok});var f=q;q=[];f.forEach(function(x){x();});};
  ws.onmessage=function(ev){var m;try{m=JSON.parse(ev.data);}catch(e){return;}onMsg(m);render();};
  ws.onclose=function(){ws=null;q=[];
-  if(scr==='room'){msg='Conexão perdida.';scr='menu';}else if(scr==='join'||scr==='auth'||scr==='del'){msg='Não foi possível conectar ao servidor.';}
+  if(scr==='room'){msg='Conexão perdida.';scr='menu';code='';}else if(scr==='join'||scr==='auth'||scr==='del'){msg='Não foi possível conectar ao servidor.';}
   S=null;joined=false;lastKey='';showSet=false;dlg=null;render();};
 }
 function onMsg(m){
@@ -535,14 +547,14 @@ function onMsg(m){
  }
  else if(m.t==='error'||m.t==='autherr')msg=m.msg||'Erro.';
  else if(m.t==='notice')toast(m.msg);
- else if(m.t==='closed'){S=null;joined=false;lastKey='';showSet=false;dlg=null;scr='menu';msg=m.msg||'A sala foi fechada.';}
- else if(m.t==='auth'){acct={name:m.name,v:m.v,d:m.d,xp:m.xp||0};if(m.token){tok=m.token;sv('vod_tok',tok);}if(scr==='auth')scr='menu';msg='';}
+ else if(m.t==='closed'){S=null;joined=false;lastKey='';showSet=false;dlg=null;code='';scr='menu';msg=m.msg||'A sala foi fechada.';}
+ else if(m.t==='auth'){acct={name:m.name,v:m.v,d:m.d,xp:m.xp||0};if(m.token){tok=m.token;sv('vod_tok',tok);}if(scr==='auth')scr='menu';user='';pass='';msg='';}
  else if(m.t==='noauth'){acct=null;tok=null;sv('vod_tok',null);resetTema();}
  else if(m.t==='stats'&&acct){var p0=xp();acct.v=m.v;acct.d=m.d;if(m.xp!=null)acct.xp=m.xp;if(m.earn)notifyXp(p0,m.earn);}
  else if(m.t==='earn'){var q0=xp();gxp+=m.n;sv('vod_xp',gxp);notifyXp(q0,m.n);}
- else if(m.t==='deleted'){acct=null;tok=null;sv('vod_tok',null);resetTema();scr='menu';info='Conta excluída.';msg='';}
+ else if(m.t==='deleted'){acct=null;tok=null;sv('vod_tok',null);resetTema();scr='menu';user='';pass='';info='Conta excluída.';msg='';}
 }
-function leaveRoom(){if(ws&&joined)send({t:'bye'});joined=false;S=null;lastKey='';showSet=false;scr='menu';msg='';render();}
+function leaveRoom(){if(ws&&joined)send({t:'bye'});joined=false;S=null;lastKey='';showSet=false;code='';scr='menu';msg='';render();}
 window.addEventListener('pagehide',function(){if(ws&&joined){try{send({t:'bye'});ws.close();}catch(e){}}});
 
 /* ---------- ações (online e mesmo aparelho usam o mesmo motor de regras) ---------- */
@@ -572,6 +584,7 @@ function backAction(){
   var host=S.hostId===S.you;
   ask(host&&S.players.length<=2?'Você é o anfitrião. Se sair, a sala será fechada.':host?'Sair da sala? Outra pessoa vira anfitriã.':'Sair da sala?','Sair',leaveRoom,true);return;
  }
+ if(scr==='join')code='';if(scr==='auth'||scr==='del'){user='';pass='';}
  scr=(scr==='lsetup'||scr==='join')?'play':'menu';msg='';info='';render();
 }
 function syncHist(){
@@ -650,6 +663,12 @@ function pstats(c,V){
  }
  return h('div',{class:'stat'},s.map(function(x){return h('span',{},x);}));
 }
+function duel(ak,c,iAsk,local){
+ function av(p,cl,lb){return h('div',{class:'dv '+cl},h('div',{class:'av'+(cl==='w'?' me':''),style:'background:'+(p?p.color:'#888')},p?p.emoji:'?'),h('b',{},p?p.name:'?'),h('small',{},lb));}
+ return h('div',{class:'card duel'+(fresh?' pop':'')},h('p',{class:'sub'},iAsk&&!local?'✍️ É a sua vez de escrever!':'✍️ Quem escreve a pergunta:'),
+  h('div',{class:'dvrow'},av(ak,'w','ESCREVE'),h('span',{class:'arr'},'➜'),av(c,'t','RESPONDE')),
+  local?h('p',{class:'small',style:'margin-top:10px'},'📱 Passe o celular para '+(ak?ak.name:'o perguntador')+' e não deixe '+c.name+' ver!'):null);
+}
 function game(V,A){
  var ps=V.players,c=ps.filter(function(p){return p.id===V.turnId;})[0]||ps[0];if(!c)return;
  var you=V.you,local=!you,mine=local||V.turnId===you,isHost=local||V.hostId===you;
@@ -660,7 +679,7 @@ function game(V,A){
  if(rem>0){timerEl=h('span',{class:'chip on'},'⏱ '+rem+'s');chips.push(timerEl);}
  add(h('div',{class:'chips'},chips));
  if(V.phase==='write'&&lastWriteKey!==V.round+':'+V.turnId){lastWriteKey=V.round+':'+V.turnId;wtxt='';wtype='v';}
- if(!poll){
+ if(!poll&&!(V.phase==='write'&&!sp)){
   add(h('div',{class:'who'},h('div',{class:'av'+(sp?' spin':(!local&&c.id===you?' me':''))+(fresh&&!sp?' pop':''),style:'background:'+sh.color},sh.emoji),sp?'🎲 Sorteando…':(V.phase==='pick'?'Escolhendo:':(V.phase==='write'?'Pergunta para:':'Vez de')),h('b',{},sh.name+(!sp&&!local&&c.id===you?' (você)':'')),sp?null:pstats(c,V)));
  }
  if(!sp){
@@ -673,7 +692,7 @@ function game(V,A){
    else add(h('div',{class:'pick'},h('button',{class:'pb v glow',onclick:function(){A.pick('v');}},h('i',{},'🗣️'),'VERDADE',h('small',{},'Responda com sinceridade')),h('button',{class:'pb d glow',onclick:function(){A.pick('d');}},h('i',{},'🔥'),'DESAFIO',h('small',{},'Cumpra a missão'))));
   }else if(ph==='write'){
    var ak=ps.filter(function(p){return p.id===V.askerId;})[0],iAsk=local||V.askerId===you;
-   add(h('p',{class:'small'},'✍️ Quem escreve: '+(ak?ak.emoji+' '+ak.name:'?')+(local?' · passe o celular e não deixe '+c.name+' ver!':'')));
+   add(duel(ak,c,iAsk,local));
    if(iAsk)add(h('div',{class:'card stack'},
     h('div',{class:'row'},h('button',{class:wtype==='v'?'':'g',onclick:function(){wtype='v';render();}},'🗣️ Verdade'),h('button',{class:wtype==='d'?'d':'g',onclick:function(){wtype='d';render();}},'🔥 Desafio')),
     h('input',{id:'wtxt',value:wtxt,maxlength:'140',placeholder:(wtype==='v'?'Escreva a pergunta para ':'Escreva o desafio para ')+c.name,oninput:function(e){wtxt=e.target.value;},onfocus:function(){wfocus=true;},onblur:function(){wfocus=false;}}),
@@ -713,14 +732,14 @@ function game(V,A){
    else add(h('p',{class:'small'},'Continuando em '+rem+'s…'));
   }
  }
- add(h('div',{class:'chips'},ps.map(function(p){return h('span',{class:'pl'+(p.id===c.id&&!sp&&!poll?' on':''),style:'border-color:'+p.color},p.emoji+' '+p.name+' · '+p.score);})));
+ add(h('div',{class:'chips'},ps.map(function(p){var wr0=V.phase==='write'&&p.id===V.askerId&&!sp;return h('span',{class:'pl'+(p.id===c.id&&!sp&&!poll?' on':'')+(wr0?' wr':''),style:'border-color:'+p.color},(wr0?'✍️ ':'')+p.emoji+' '+p.name+' · '+p.score);})));
  add(h('p',{class:'small'},'Combinado: ninguém é obrigado a fazer o que não quiser.'));
  if(!local&&isHost)add(h('button',{class:'g',onclick:function(){showSet=true;render();}},'⚙️ Configurações da sala'));
 }
 function acctCard(){
  if(acct)add(h('div',{class:'card stack'},h('p',{class:'sub'},'👤 '+acct.name),h('p',{class:'small'},'Verdades: '+acct.v+' · Desafios: '+acct.d),
-  h('div',{class:'row'},h('button',{class:'g',onclick:function(){ask('Sair da conta?','Sair',function(){var t=tok;acct=null;tok=null;sv('vod_tok',null);resetTema();openWS(function(){send({t:'logout',token:t});});render();});}},'Sair da conta'),h('button',{class:'g',onclick:function(){scr='del';msg='';info='';pass='';render();}},'Excluir conta'))));
- else add(h('div',{class:'card'},h('button',{class:'g',onclick:function(){scr='auth';msg='';info='';openWS();render();}},'👤 Entrar ou criar conta (opcional)')));
+  h('div',{class:'row'},h('button',{class:'g',onclick:function(){ask('Sair da conta?','Sair',function(){var t=tok;acct=null;tok=null;user='';pass='';sv('vod_tok',null);resetTema();openWS(function(){send({t:'logout',token:t});});render();});}},'Sair da conta'),h('button',{class:'g',onclick:function(){scr='del';msg='';info='';pass='';render();}},'Excluir conta'))));
+ else add(h('div',{class:'card'},h('button',{class:'g',onclick:function(){scr='auth';msg='';info='';user='';pass='';openWS();render();}},'👤 Entrar ou criar conta (opcional)')));
 }
 function xpCard(){
  var x=xp(),nx=TM.filter(function(t){return t[3]>x;})[0],pv=TM.filter(function(t){return t[3]<=x;}).pop();
