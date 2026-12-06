@@ -1,228 +1,227 @@
-const http = require('http');
+const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 const { WebSocketServer } = require('ws');
 const PORT = process.env.PORT || 3000;
+const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'dados');
+const FILE = path.join(DATA_DIR, 'contas.json');
 
+// ===== PERGUNTAS E DESAFIOS (v = verdade, d = desafio). Edite aqui para adicionar mais. =====
 const P = {
   leve: {
-    v: ["Qual foi a maior mentira que você já contou?","Qual é o seu maior medo bobo?","Qual foi seu maior mico em público?","Quem daqui você levaria para uma ilha deserta e por quê?","Qual música você adora mas tem vergonha de admitir?","Qual foi a última coisa que você pesquisou no celular?","Já fingiu estar doente para faltar a algum compromisso? Conte.","Qual apelido você mais odeia?","Qual é o seu hábito mais estranho?","Qual foi o pior presente que você já ganhou?","Que talento inútil você tem?","Qual a coisa mais estranha que você já comeu?"],
-    d: ["Imite um animal até alguém adivinhar qual é.","Fale com um sotaque diferente até a sua próxima vez.","Dê 10 pulinhos cantando o refrão de uma música.","Faça uma dancinha de 15 segundos, sem música.","Conte uma piada. Se ninguém rir, conte outra.","Diga o alfabeto de trás para frente até onde conseguir.","Faça uma careta e segure por 20 segundos.","Imite alguém do grupo até adivinharem quem é.","Fale só rimando por 1 minuto.","Equilibre um objeto na cabeça por 15 segundos.","Faça uma propaganda de um objeto qualquer ao seu redor.","Narre o que a pessoa ao seu lado está fazendo, como um locutor de futebol."]
+    v: ["Qual foi a maior mentira que você já contou?","Qual é o seu maior medo bobo?","Qual foi seu maior mico em público?","Quem daqui você levaria para uma ilha deserta e por quê?","Qual música você adora mas tem vergonha de admitir?","Qual foi a última coisa que você pesquisou no celular?","Já fingiu estar doente para faltar a algum compromisso? Conte.","Qual apelido você mais odeia?","Qual é o seu hábito mais estranho?","Qual foi o pior presente que você já ganhou?","Que talento inútil você tem?","Qual a coisa mais estranha que você já comeu?","Qual é o filme ou a série que você já viu mais de 3 vezes?","Qual foi a última coisa que te fez chorar de rir?","Se pudesse ter um superpoder, qual seria?","Qual é a sua maior mania na hora de comer?","Qual matéria da escola você mais odiava?","Qual é a sua lembrança de infância favorita?","Que comida você nunca comeria de novo?","Qual foi a viagem mais legal da sua vida?"],
+    d: ["Imite um animal até alguém adivinhar qual é.","Fale com um sotaque diferente até a sua próxima vez.","Dê 10 pulinhos cantando o refrão de uma música.","Faça uma dancinha de 15 segundos, sem música.","Conte uma piada. Se ninguém rir, conte outra.","Diga o alfabeto de trás para frente até onde conseguir.","Faça uma careta e segure por 20 segundos.","Imite alguém do grupo até adivinharem quem é.","Fale só rimando por 1 minuto.","Equilibre um objeto na cabeça por 15 segundos.","Faça uma propaganda de um objeto qualquer ao seu redor.","Narre o que a pessoa ao seu lado está fazendo, como um locutor de futebol.","Faça uma pose de super-herói e diga o seu nome de herói.","Fale o nome de 10 frutas em 15 segundos.","Imite o seu personagem de desenho favorito.","Faça 5 elogios seguidos para a pessoa à sua esquerda.","Cante o refrão de uma música como se fosse uma ópera.","Conte uma história de 30 segundos usando 3 palavras escolhidas pelo grupo.","Faça mímica de um filme até alguém acertar.","Fale 1 minuto sem usar as palavras sim e não."]
   },
   ousado: {
-    v: ["Quem do grupo ficaria famoso mais rápido?","Qual foi a maior vergonha que você passou por causa de uma paixão?","Já mandou mensagem para a pessoa errada? O que dizia?","Conte um segredinho que ninguém aqui sabe.","Com quem daqui você faria uma viagem longa de carro? E com quem não?","Qual foi a maior mentira que você contou para impressionar alguém?","Já espiou o celular de alguém? Conte.","Do que você mais se arrepende até hoje?","Qual foi o seu crush mais constrangedor?","O que você faria se ficasse invisível por um dia?","Qual a primeira impressão que você teve de cada pessoa daqui?","Qual a coisa mais corajosa que você já fez?"],
-    d: ["Deixe o grupo escolher uma música e dance por 30 segundos.","Diga uma qualidade e um defeito de cada pessoa do grupo.","Fale um trava-língua 3 vezes seguidas, bem rápido.","Faça um discurso de 30 segundos como candidato a líder do grupo.","Faça uma declaração de amor dramática para um objeto.","Mande agora uma mensagem carinhosa para alguém da sua família.","Fique 1 minuto sem rir enquanto o grupo tenta te fazer rir.","Dê um apelido carinhoso a cada pessoa e use até o fim do jogo.","Faça 10 agachamentos agora.","Fale 1 minuto sobre um assunto escolhido pelo grupo.","Faça um desfile de moda pela sala.","Cante um trecho de uma música com a maior emoção possível."]
+    v: ["Quem do grupo ficaria famoso mais rápido?","Qual foi a maior vergonha que você passou por causa de uma paixão?","Já mandou mensagem para a pessoa errada? O que dizia?","Conte um segredinho que ninguém aqui sabe.","Com quem daqui você faria uma viagem longa de carro? E com quem não?","Qual foi a maior mentira que você contou para impressionar alguém?","Já espiou o celular de alguém? Conte.","Do que você mais se arrepende até hoje?","Qual foi o seu crush mais constrangedor?","O que você faria se ficasse invisível por um dia?","Qual a primeira impressão que você teve de cada pessoa daqui?","Qual a coisa mais corajosa que você já fez?","Qual foi a pior desculpa que você já deu para fugir de um encontro?","Qual é a sua maior insegurança?","Qual foi a maior bobagem que você já fez por amor ou amizade?","Qual foi a última vez que você mentiu para alguém daqui?","Qual foi a coisa mais vergonhosa que você já postou nas redes?","Qual é a sua opinião impopular?","Com quem daqui você trocaria de vida por uma semana?","Qual qualidade sua você acha que ninguém percebe?"],
+    d: ["Deixe o grupo escolher uma música e dance por 30 segundos.","Diga uma qualidade e um defeito de cada pessoa do grupo.","Fale um trava-língua 3 vezes seguidas, bem rápido.","Faça um discurso de 30 segundos como candidato a líder do grupo.","Faça uma declaração de amor dramática para um objeto.","Mande agora uma mensagem carinhosa para alguém da sua família.","Fique 1 minuto sem rir enquanto o grupo tenta te fazer rir.","Dê um apelido carinhoso a cada pessoa e use até o fim do jogo.","Faça 10 agachamentos agora.","Fale 1 minuto sobre um assunto escolhido pelo grupo.","Faça um desfile de moda pela sala.","Cante um trecho de uma música com a maior emoção possível.","Mostre a última foto que você tirou, sem explicar nada.","Imite a voz de cada pessoa do grupo.","Faça um stand-up de 30 segundos sobre a sua vida.","Troque uma peça de roupa com a pessoa ao lado.","Diga o que mais admira em cada pessoa daqui.","Faça uma entrevista de emprego de mentira com a pessoa ao lado.","Mande um áudio de 10 segundos elogiando alguém da sua lista.","Deixe o grupo escolher uma pose e fique nela por 30 segundos."]
+  },
+  maluco: {
+    v: ["Qual seria o seu nome de vilão de novela?","Se a sua vida virasse filme, qual seria o título e quem te interpretaria?","Você prefere lutar com 1 cavalo do tamanho de um pato ou 100 patos do tamanho de um cavalo?","Se pudesse falar com um animal, qual seria e o que perguntaria?","Qual é a teoria de conspiração mais absurda em que você já acreditou?","Que invenção inútil você criaria e venderia?","Se ficasse preso num elevador com alguém daqui, quem escolheria?","Qual seria o seu superpoder mais inútil?","Qual é o seu plano para o apocalipse zumbi?","Qual comida você inventaria e que nome daria?","Em qual jogo ou desenho você escolheria viver?","Qual objeto da sua casa você acha que tem vida secreta?","Qual seria o seu golpe especial se fosse lutador?","Qual seria o seu bordão se fosse personagem de desenho?"],
+    d: ["Faça um jingle de 15 segundos para vender uma meia furada.","Ande como um caranguejo até o outro lado da sala.","Fale como um robô até a sua próxima vez.","Seja apresentador de telejornal e dê uma notícia absurda.","Faça a sua melhor risada de vilão por 10 segundos.","Dê uma aula de 30 segundos sobre um assunto inventado por você.","Faça uma cena dramática de novela com a pessoa ao lado.","Imite um bebê pedindo comida.","Faça a dança da chuva e peça chuva em voz alta.","Fale tudo cantando por 1 minuto.","Vire uma estátua e não se mexa por 20 segundos.","Invente um grito de guerra e todos repetem.","Faça uma cara para cada emoção: alegria, susto, tédio e raiva.","Narre as horas do seu dia como um documentário de animais selvagens."]
   }
 };
+const POLL = ["Quem aqui é mais provável de chegar atrasado ao próprio casamento?","Quem aqui é mais provável de ficar famoso?","Quem aqui é mais provável de esquecer o aniversário de um amigo?","Quem aqui é mais provável de chorar assistindo a um filme?","Quem aqui é mais provável de ganhar na loteria e perder o bilhete?","Quem aqui é mais provável de falar sozinho?","Quem aqui é mais provável de se perder mesmo com GPS?","Quem aqui é mais provável de virar chefe de todos nós?","Quem aqui é mais provável de comer a última fatia sem avisar?","Quem aqui é mais provável de dormir em pé?","Quem aqui é mais provável de rir na hora errada?","Quem aqui é mais provável de adotar 10 gatos?","Quem aqui é mais provável de sobreviver a um apocalipse zumbi?","Quem aqui é mais provável de mandar mensagem para a pessoa errada?","Quem aqui é mais provável de viciar em um jogo novo?","Quem aqui é mais provável de contar um segredo sem querer?","Quem aqui é mais provável de ganhar um concurso de dança?","Quem aqui é mais provável de ir morar em outro país?","Quem aqui é mais provável de fazer amizade com um estranho no elevador?","Quem aqui é mais provável de perder o celular dentro de casa?","Quem aqui é mais provável de ter uma banda de garagem?","Quem aqui é mais provável de ser o último a sair da festa?","Quem aqui é mais provável de brigar com um ganso?","Quem aqui é mais provável de abrir uma sorveteria na praia?"];
+const EMO = ['😎','🤠','👻','🦊','🐸','🐼','🦄','🐙','🤖','👽','🐯','🍕'];
+const COL = ['#e8384f','#2f7df6','#22a06b','#f5a524','#9b5de5','#ff6fb5','#00bbf9','#8d99ae'];
 
-const rooms = new Map();
-const MAX = 8;
-let nextId = 1;
+// ===== CONTAS (arquivo contas.json em DATA_DIR) =====
+let DB = { users: Object.create(null), sessions: Object.create(null) };
+try {
+  const j = JSON.parse(fs.readFileSync(FILE, 'utf8'));
+  Object.assign(DB.users, j.users || {}); Object.assign(DB.sessions, j.sessions || {});
+} catch (e) {}
+let saveT = null;
+function save() {
+  clearTimeout(saveT);
+  saveT = setTimeout(() => {
+    try { fs.mkdirSync(DATA_DIR, { recursive: true }); fs.writeFileSync(FILE + '.tmp', JSON.stringify(DB)); fs.renameSync(FILE + '.tmp', FILE); }
+    catch (e) { console.error('Não foi possível salvar as contas:', e.message); }
+  }, 500);
+}
+const sha = s => crypto.createHash('sha256').update(s).digest('hex');
+const hashPw = (pw, salt) => crypto.scryptSync(pw, salt, 32).toString('hex');
+function okPw(u, pw) {
+  const a = Buffer.from(hashPw(pw, u.salt), 'hex'), b = Buffer.from(u.hash, 'hex');
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+const tries = new Map();
+const blocked = ip => { const t = tries.get(ip); return !!t && t.reset > Date.now() && t.n >= 10; };
+function fail(ip) { const now = Date.now(); let t = tries.get(ip); if (!t || t.reset < now) { t = { n: 0, reset: now + 600000 }; tries.set(ip, t); } t.n++; }
+function newSession(key) { const tk = crypto.randomBytes(32).toString('hex'); DB.sessions[sha(tk)] = { user: key, exp: Date.now() + 30 * 864e5 }; save(); return tk; }
+const out = (ws, o) => { if (ws.readyState === 1) ws.send(JSON.stringify(o)); };
+function authOk(ws, key, token) { ws.user = key; const u = DB.users[key]; out(ws, { t: 'auth', name: u.name, v: u.v, d: u.d, token }); }
 
-function draw(room, type) {
-  const k = room.level + type;
-  if (!room.decks[k] || !room.decks[k].length) {
-    const a = P[room.level][type].slice();
-    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
-    room.decks[k] = a;
+function handleAuth(ws, m) {
+  const err = msg => out(ws, { t: 'autherr', msg });
+  if (m.t === 'resume') {
+    const s = DB.sessions[sha(String(m.token || ''))];
+    if (s && s.exp > Date.now() && DB.users[s.user]) return authOk(ws, s.user);
+    return out(ws, { t: 'noauth' });
   }
-  return room.decks[k].pop();
-}
-
-function broadcast(room) {
-  const base = {
-    t: 'state', code: room.code, phase: room.phase, level: room.level,
-    type: room.type, text: room.text, turnId: room.turnId, hostId: room.hostId,
-    players: room.players.map(p => ({ id: p.id, name: p.name }))
-  };
-  for (const p of room.players) {
-    if (p.ws.readyState === 1) p.ws.send(JSON.stringify({ ...base, you: p.id }));
-  }
-}
-
-function nextTurn(room) {
-  const i = room.players.findIndex(p => p.id === room.turnId);
-  room.turnId = room.players[(i + 1) % room.players.length].id;
-}
-
-function leave(ws) {
-  const room = ws.room; if (!room) return;
-  const idx = room.players.findIndex(p => p.id === ws.pid);
-  if (idx < 0) return;
-  const wasTurn = room.turnId === ws.pid;
-  room.players.splice(idx, 1);
-  ws.room = null;
-  if (!room.players.length) { rooms.delete(room.code); return; }
-  if (room.hostId === ws.pid) room.hostId = room.players[0].id;
-  if (room.phase !== 'lobby') {
-    if (room.players.length < 2) { room.phase = 'lobby'; room.type = null; room.text = ''; }
-    else if (wasTurn) {
-      room.turnId = room.players[idx % room.players.length].id;
-      room.phase = 'pick'; room.type = null; room.text = '';
+  if (m.t === 'logout') { delete DB.sessions[sha(String(m.token || ''))]; ws.user = null; save(); return out(ws, { t: 'noauth' }); }
+  if (m.t === 'register' || m.t === 'login') {
+    if (blocked(ws.ip)) return err('Muitas tentativas. Tente de novo em alguns minutos.');
+    const name = String(m.user || '').trim(), pw = String(m.pass || ''), key = name.toLowerCase();
+    if (!/^[a-z0-9_]{3,20}$/.test(key)) return err('Usuário: 3 a 20 letras, números ou _.');
+    if (pw.length < 6 || pw.length > 64) return err('A senha deve ter de 6 a 64 caracteres.');
+    if (m.t === 'register') {
+      fail(ws.ip);
+      if (DB.users[key]) return err('Esse usuário já existe.');
+      const salt = crypto.randomBytes(16).toString('hex');
+      DB.users[key] = { name, salt, hash: hashPw(pw, salt), v: 0, d: 0, created: Date.now() };
+      save(); return authOk(ws, key, newSession(key));
     }
+    const u = DB.users[key];
+    if (!u || !okPw(u, pw)) { fail(ws.ip); return err('Usuário ou senha incorretos.'); }
+    return authOk(ws, key, newSession(key));
   }
-  broadcast(room);
+  if (m.t === 'delete') {
+    const u = ws.user && DB.users[ws.user];
+    if (!u) return err('Você não está em uma conta.');
+    if (blocked(ws.ip)) return err('Muitas tentativas. Tente de novo em alguns minutos.');
+    if (!okPw(u, String(m.pass || ''))) { fail(ws.ip); return err('Senha incorreta.'); }
+    const key = ws.user;
+    delete DB.users[key];
+    for (const k in DB.sessions) if (DB.sessions[k].user === key) delete DB.sessions[k];
+    for (const c of wss.clients) if (c.user === key) c.user = null;
+    save(); return out(ws, { t: 'deleted' });
+  }
 }
 
-function handle(ws, m) {
-  if (m.t === 'join') {
-    if (ws.room) return;
-    const name = String(m.name || '').trim().slice(0, 20);
-    const code = String(m.code || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 12);
-    if (!name || !code) return ws.send(JSON.stringify({ t: 'error', msg: 'Digite seu nome e o código da sala.' }));
-    let room = rooms.get(code);
-    if (!room) { room = { code, players: [], phase: 'lobby', level: 'leve', type: null, text: '', turnId: null, hostId: null, decks: {} }; rooms.set(code, room); }
-    if (room.players.length >= MAX) return ws.send(JSON.stringify({ t: 'error', msg: 'Sala cheia (máximo de 8 jogadores).' }));
-    ws.pid = 'p' + nextId++;
-    room.players.push({ id: ws.pid, name, ws });
-    if (!room.hostId) room.hostId = ws.pid;
-    if (!room.turnId) room.turnId = ws.pid;
-    ws.room = room;
-    return broadcast(room);
+// ===== MOTOR DE REGRAS (mesmo código usado no modo "mesmo aparelho" do navegador) =====
+function makeEngine(CFG, env) {
+  var P = CFG.P, POLL = CFG.POLL, LV = Object.keys(P);
+  var MODES = ['classico', 'roleta', 'juri', 'provavel'], SWOPT = [1, 2, 3, 5, 99], TIMERS = [0, 30, 60, 90];
+  function newRoom(code) {
+    return { code: code, players: [], phase: 'lobby', mode: 'classico', level: 'leve', type: null, text: '', turnId: null, hostId: null, decks: {}, round: 0, limit: 3, timer: 0, max: 8, order: 'random', lock: false, votes: {}, voters: [], res: null, deadline: 0, tm: null };
   }
-  const room = ws.room; if (!room) return;
-  const myTurn = room.turnId === ws.pid;
-  if (m.t === 'level' && (m.level === 'leve' || m.level === 'ousado')) {
-    if ((room.phase === 'lobby' && room.hostId === ws.pid) || (room.phase === 'pick' && myTurn)) { room.level = m.level; broadcast(room); }
-  } else if (m.t === 'start') {
-    if (room.phase === 'lobby' && room.hostId === ws.pid && room.players.length >= 2) {
-      room.phase = 'pick'; room.turnId = room.players[0].id; room.type = null; room.text = ''; broadcast(room);
+  function byId(room, id) { for (var i = 0; i < room.players.length; i++) if (room.players[i].id === id) return room.players[i]; return null; }
+  function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = env.rint(i + 1), x = a[i]; a[i] = a[j]; a[j] = x; } return a; }
+  function clearTm(room) { if (room.tm) { env.untimer(room.tm); room.tm = null; } room.deadline = 0; }
+  function setTm(room, ms, fn) { clearTm(room); room.deadline = env.now() + ms; room.tm = env.timer(function () { room.tm = null; room.deadline = 0; fn(); env.emit(room); }, ms); }
+  function draw(room, type) {
+    var lv = room.level === 'misto' ? LV[env.rint(LV.length)] : room.level, k = lv + type;
+    if (!room.decks[k] || !room.decks[k].length) room.decks[k] = shuffle(P[lv][type].slice());
+    return room.decks[k].pop();
+  }
+  function drawQ(room) { if (!room.decks.q || !room.decks.q.length) room.decks.q = shuffle(POLL.slice()); return room.decks.q.pop(); }
+  // A partir de 3 jogadores o sorteio é livre (exceto quem acabou de jogar). Com 2, alterna. Em "ordem", segue a fila.
+  function nextTurnId(room) {
+    var ps = room.players, i = 0;
+    for (var k = 0; k < ps.length; k++) if (ps[k].id === room.turnId) i = k;
+    if (room.order === 'seq' || ps.length === 2) return ps[(i + 1) % ps.length].id;
+    var o = ps.filter(function (p) { return p.id !== room.turnId; });
+    return o[env.rint(o.length)].id;
+  }
+  function toPick(room) { room.phase = 'pick'; room.type = null; room.text = ''; room.votes = {}; room.voters = []; room.res = null; }
+  function advance(room) { clearTm(room); room.round++; room.turnId = nextTurnId(room); toPick(room); }
+  function resetGame(room) { clearTm(room); toPick(room); room.phase = 'lobby'; room.round = 0; room.players.forEach(function (p) { p.score = 0; p.swaps = 0; }); }
+  function enterShow(room, type, text) {
+    room.type = type; room.text = text; room.phase = 'show';
+    if (room.timer > 0) setTm(room, room.timer * 1000, function () { timeUp(room); }); else clearTm(room);
+  }
+  function timeUp(room) {
+    if (room.phase !== 'show') return;
+    var p = byId(room, room.turnId); if (p) p.score--;
+    env.notice(room, '⏰ Acabou o tempo de ' + (p ? p.name : '') + '!');
+    advance(room);
+  }
+  function toResult(room) { room.phase = 'result'; setTm(room, 8000, function () { if (room.phase === 'result') advance(room); }); }
+  function resolveVote(room) {
+    var yes = 0, no = 0;
+    Object.keys(room.votes).forEach(function (k) { if (room.votes[k]) yes++; else no++; });
+    var ok = yes >= no, p = byId(room, room.turnId);
+    if (ok && p) { p.score++; env.stat(p, room.type); }
+    room.res = { kind: 'juri', ok: ok, yes: yes, no: no };
+    toResult(room);
+  }
+  function resolvePoll(room) {
+    var tally = {}, max = 0;
+    Object.keys(room.votes).forEach(function (k) { var t = room.votes[k]; tally[t] = (tally[t] || 0) + 1; if (tally[t] > max) max = tally[t]; });
+    var top = Object.keys(tally).filter(function (k) { return tally[k] === max; });
+    top.forEach(function (id) { var p = byId(room, id); if (p) p.score++; });
+    room.res = { kind: 'poll', tally: tally, top: top };
+    toResult(room);
+  }
+  function pending(room) {
+    if (room.phase !== 'vote' && room.phase !== 'poll') return [];
+    return room.voters.filter(function (id) { return byId(room, id) && room.votes[id] === undefined; });
+  }
+  function check(room) {
+    if ((room.phase === 'vote' || room.phase === 'poll') && !pending(room).length) { if (room.phase === 'vote') resolveVote(room); else resolvePoll(room); }
+  }
+  function setOpt(room, k, v) {
+    if (k === 'mode') { if (room.phase !== 'lobby' || MODES.indexOf(v) < 0) return false; room.mode = v; return true; }
+    if (k === 'level') { if (v !== 'misto' && LV.indexOf(v) < 0) return false; room.level = v; return true; }
+    if (k === 'limit') { if (SWOPT.indexOf(v) < 0) return false; room.limit = v; return true; }
+    if (k === 'timer') { if (TIMERS.indexOf(v) < 0) return false; room.timer = v; return true; }
+    if (k === 'max') { if (typeof v !== 'number' || v < 2 || v > 8 || v < room.players.length) return false; room.max = v; return true; }
+    if (k === 'order') { if (v !== 'random' && v !== 'seq') return false; room.order = v; return true; }
+    if (k === 'lock') { room.lock = !!v; return true; }
+    return false;
+  }
+  function canJoin(room) {
+    if (room.players.length >= room.max) return 'Sala cheia (' + room.max + ' jogadores).';
+    if (room.lock && room.phase !== 'lobby') return 'A partida já começou e a sala está fechada para novos jogadores.';
+    return null;
+  }
+  function add(room, o) {
+    var name = o.name, n = 2;
+    while (room.players.some(function (p) { return p.name.toLowerCase() === name.toLowerCase(); })) name = o.name.slice(0, 16) + ' ' + (n++);
+    var p = { id: o.id, name: name, emoji: o.emoji, color: o.color, score: 0, swaps: 0, ref: o.ref };
+    room.players.push(p);
+    if (!room.hostId) room.hostId = p.id;
+    if (!room.turnId) room.turnId = p.id;
+    return p;
+  }
+  // Retorna 'ok', 'empty' ou 'closed'. Se o anfitrião sai com só 2 pessoas, a sala fecha; com mais, outra pessoa vira anfitrião.
+  function remove(room, id) {
+    var idx = -1; for (var i = 0; i < room.players.length; i++) if (room.players[i].id === id) idx = i;
+    if (idx < 0) return 'none';
+    var p = room.players[idx], wasHost = room.hostId === id, wasTurn = room.turnId === id;
+    if (wasHost && room.players.length === 2) { clearTm(room); env.closeRoom(room, 'O anfitrião saiu e a sala foi fechada.'); return 'closed'; }
+    room.players.splice(idx, 1);
+    if (!room.players.length) { clearTm(room); return 'empty'; }
+    if (wasHost) { room.hostId = room.players[0].id; env.notice(room, '👑 ' + room.players[0].name + ' agora é o anfitrião.'); }
+    if (room.phase !== 'lobby') {
+      if (room.players.length < 2) resetGame(room);
+      else if (wasTurn) { clearTm(room); room.turnId = room.players[env.rint(room.players.length)].id; toPick(room); }
+      else check(room);
     }
-  } else if (m.t === 'pick') {
-    if (room.phase === 'pick' && myTurn && (m.type === 'v' || m.type === 'd')) {
-      room.type = m.type; room.text = draw(room, m.type); room.phase = 'show'; broadcast(room);
+    return 'ok';
+  }
+  function act(room, id, m) {
+    var me = byId(room, id); if (!me || !m) return false;
+    var host = room.hostId === id, myTurn = room.turnId === id, t = m.t, ph = room.phase;
+    if (t === 'set') return host ? setOpt(room, m.k, m.v) : false;
+    if (t === 'start') {
+      if (!host || ph !== 'lobby' || room.players.length < 2) return false;
+      resetGame(room); room.phase = 'pick';
+      room.turnId = room.order === 'seq' ? room.players[0].id : room.players[env.rint(room.players.length)].id;
+      return true;
     }
-  } else if (m.t === 'swap') {
-    if (room.phase === 'show' && myTurn) { room.text = draw(room, room.type); broadcast(room); }
-  } else if (m.t === 'done') {
-    if (room.phase === 'show' && myTurn) { nextTurn(room); room.phase = 'pick'; room.type = null; room.text = ''; broadcast(room); }
-  }
-}
-
-const PAGE = `<!DOCTYPE html>
-<html lang="pt-BR">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Verdade ou Desafio</title>
-<style>
-:root{--bg1:#fff3e0;--bg2:#fde4f0;--card:#ffffffcc;--tx:#2a1a3a;--mut:#6b5a7a;--v:#2f7df6;--d:#e8384f;--ok:#22a06b;--bd:#2a1a3a22;
-box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-:root:not([data-theme="light"]){color-scheme:light dark}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg1:#1d1233;--bg2:#3a1237;--card:#ffffff14;--tx:#f6eefc;--mut:#b9a8cc;--bd:#ffffff2a}}
-:root[data-theme="dark"]{--bg1:#1d1233;--bg2:#3a1237;--card:#ffffff14;--tx:#f6eefc;--mut:#b9a8cc;--bd:#ffffff2a;color-scheme:dark}
-*{box-sizing:border-box}
-html,body{margin:0;min-height:100%}
-body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--tx);background:linear-gradient(160deg,var(--bg1),var(--bg2)) fixed;min-height:100vh}
-main{max-width:520px;margin:0 auto;padding:18px 16px 40px;display:flex;flex-direction:column;gap:14px}
-h1{font-size:30px;margin:6px 0 0;text-align:center;letter-spacing:-.5px}
-h1 span.v{color:var(--v)}h1 span.d{color:var(--d)}
-p.sub{margin:0;text-align:center;color:var(--mut)}
-.card{background:var(--card);border:1px solid var(--bd);border-radius:20px;padding:16px;backdrop-filter:blur(6px)}
-button{font:inherit;font-weight:700;border:0;border-radius:16px;padding:14px 16px;color:#fff;background:var(--v);cursor:pointer;width:100%}
-button.d{background:var(--d)}button.ok{background:var(--ok)}
-button.g{background:transparent;color:var(--tx);border:1px solid var(--bd)}
-button:disabled{opacity:.5;cursor:default}
-input{font:inherit;width:100%;padding:12px 14px;border-radius:14px;border:1px solid var(--bd);background:var(--card);color:var(--tx)}
-.row{display:flex;gap:10px}.row>*{flex:1}
-.chips{display:flex;flex-wrap:wrap;gap:8px}
-.chip{padding:8px 12px;border-radius:999px;border:1px solid var(--bd);font-weight:600;font-size:14px}
-.chip.on{background:var(--tx);color:var(--bg1)}
-.who{text-align:center;font-size:15px;color:var(--mut)}
-.who b{display:block;font-size:30px;color:var(--tx);margin-top:2px;word-break:break-word}
-.big{font-size:23px;font-weight:700;line-height:1.3;text-align:center;padding:10px 4px;word-break:break-word}
-.tag{display:inline-block;padding:4px 12px;border-radius:999px;color:#fff;font-weight:800;font-size:13px;letter-spacing:.5px}
-.small{font-size:13px;color:var(--mut);text-align:center}
-.lvl{display:flex;gap:8px;justify-content:center}
-.lvl button{width:auto;padding:8px 14px;font-size:14px}
-</style>
-</head>
-<body>
-<main id="app"></main>
-<script>
-(function(){
-var app=document.getElementById('app');
-function h(t,a){var e=document.createElement(t);a=a||{};for(var k in a){if(k==='class')e.className=a[k];else if(k.slice(0,2)==='on')e.addEventListener(k.slice(2),a[k]);else if(k==='disabled')e.disabled=a[k];else e.setAttribute(k,a[k]);}
- (function add(l){for(var i=0;i<l.length;i++){var c=l[i];if(c==null)continue;if(Array.isArray(c)){add(c);continue;}e.appendChild(typeof c==='string'?document.createTextNode(c):c);}})([].slice.call(arguments,2));return e;}
-var ws=null,S=null,myName='',code='',msg='',joined=false;
-try{myName=localStorage.getItem('vod_name')||'';code=localStorage.getItem('vod_code')||'';}catch(e){}
-function connect(){
- msg='';
- try{localStorage.setItem('vod_name',myName);localStorage.setItem('vod_code',code);}catch(e){}
- if(!myName.trim()||!code.trim()){msg='Digite seu nome e um código de sala.';render();return;}
- ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host);
- ws.onopen=function(){ws.send(JSON.stringify({t:'join',name:myName,code:code}));};
- ws.onmessage=function(ev){var m;try{m=JSON.parse(ev.data);}catch(e){return;}
-  if(m.t==='state'){S=m;joined=true;}else if(m.t==='error'){msg=String(m.msg||'Erro.');}
-  render();};
- ws.onclose=function(){if(joined){msg='Conexão perdida.';}else if(!msg){msg='Não foi possível conectar ao servidor.';}S=null;joined=false;render();};
-}
-function send(o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(o));}
-function me(){return S&&S.you;}
-function cur(){return S&&S.players.find(function(p){return p.id===S.turnId;});}
-function mine(){return S&&S.turnId===S.you;}
-function isHost(){return S&&S.hostId===S.you;}
-function lvlBar(can){return h('div',{class:'lvl'},['leve','ousado'].map(function(l){return h('button',{class:S.level===l?'':'g',disabled:!can,onclick:function(){send({t:'level',level:l});}},l==='leve'?'😇 Leve':'😈 Ousado');}));}
-function leave(){if(ws){ws.onclose=null;ws.close();}ws=null;S=null;joined=false;msg='';render();}
-function render(){app.textContent='';var A=function(x){app.appendChild(x);};
- A(h('h1',{},h('span',{class:'v'},'Verdade'),' ou ',h('span',{class:'d'},'Desafio')));
- if(!S){
-  A(h('p',{class:'sub'},'De 2 a 8 jogadores, cada um no seu celular'));
-  A(h('div',{class:'card',style:'display:flex;flex-direction:column;gap:10px'},
-   h('input',{value:myName,maxlength:'20',placeholder:'Seu nome',oninput:function(e){myName=e.target.value;}}),
-   h('input',{value:code,maxlength:'12',placeholder:'Código da sala (ex.: pizza7)',oninput:function(e){code=e.target.value;}}),
-   h('p',{class:'small'},'Todos digitam o mesmo código para entrar na mesma sala.')));
-  if(msg)A(h('p',{class:'small',style:'color:var(--d)'},msg));
-  A(h('button',{class:'ok',onclick:connect},'Entrar na sala'));
-  return;
- }
- var ps=S.players;
- if(S.phase==='lobby'){
-  A(h('div',{class:'card'},h('p',{class:'sub'},'Sala: '+S.code),
-   h('div',{class:'chips',style:'margin-top:10px;justify-content:center'},ps.map(function(p){return h('span',{class:'chip on'},p.name+(p.id===S.you?' (você)':'')+(p.id===S.hostId?' ★':''));})),
-   h('p',{class:'small'},ps.length+' de 8 jogadores · compartilhe o código com os amigos')));
-  A(lvlBar(isHost()));
-  A(h('button',{class:'ok',disabled:!isHost()||ps.length<2,onclick:function(){send({t:'start'});}},!isHost()?'Aguardando o anfitrião (★) começar…':ps.length<2?'Aguardando mais jogadores…':'Começar'));
- }else{
-  var c=cur();if(!c)return;
-  A(h('div',{class:'who'},'Vez de',h('b',{},c.name+(mine()?' (você)':''))));
-  if(S.phase==='pick'){
-   A(lvlBar(mine()));
-   if(mine())A(h('div',{class:'row'},h('button',{onclick:function(){send({t:'pick',type:'v'});}},'🗣️ Verdade'),h('button',{class:'d',onclick:function(){send({t:'pick',type:'d'});}},'🔥 Desafio')));
-   else A(h('div',{class:'card'},h('p',{class:'sub'},'Aguardando '+c.name+' escolher…')));
-  }else{
-   A(h('div',{class:'card',style:'text-align:center'},h('span',{class:'tag',style:'background:var(--'+(S.type==='v'?'v':'d')+')'},S.type==='v'?'VERDADE':'DESAFIO'),h('div',{class:'big'},S.text)));
-   if(mine())A(h('div',{class:'row'},h('button',{class:'g',onclick:function(){send({t:'swap'});}},'↻ Trocar'),h('button',{class:'ok',onclick:function(){send({t:'done'});}},'✓ Feito')));
-   else A(h('p',{class:'small'},'Aguardando '+c.name+' cumprir…'));
-  }
-  A(h('div',{class:'chips',style:'justify-content:center'},ps.map(function(p){return h('span',{class:'chip'+(p.id===c.id?' on':'')},p.name);})));
-  A(h('p',{class:'small'},'Combinado: ninguém é obrigado a fazer o que não quiser. Use “Trocar” à vontade.'));
- }
- A(h('button',{class:'g',onclick:leave},'Sair da sala'));
-}
-render();
-})();
-</script>
-</body>
-</html>
-`;
-
-const server = http.createServer((req, res) => {
-  if (req.url === '/healthz') { res.writeHead(200); return res.end('ok'); }
-  res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-  res.end(PAGE);
-});
-
-const wss = new WebSocketServer({ server, maxPayload: 2048 });
-wss.on('connection', ws => {
-  ws.alive = true;
-  ws.on('pong', () => { ws.alive = true; });
-  ws.on('message', raw => {
-    try { const m = JSON.parse(raw.toString()); if (m && typeof m === 'object') handle(ws, m); } catch (e) {}
-  });
-  ws.on('close', () => leave(ws));
-  ws.on('error', () => {});
-});
-setInterval(() => {
-  for (const ws of wss.clients) { if (!ws.alive) { ws.terminate(); continue; } ws.alive = false; ws.ping(); }
-}, 30000);
-
-server.listen(PORT, () => console.log('Verdade ou Desafio rodando na porta ' + PORT));
+    if (t === 'reset') { if (!host || ph === 'lobby') return false; resetGame(room); return true; }
+    if (t === 'close') { if (!host) return false; clearTm(room); env.closeRoom(room, 'O anfitrião fechou a sala.'); return true; }
+    if (t === 'kick' || t === 'host') {
+      var tg = byId(room, m.id); if (!host || !tg || tg.id === id) return false;
+      if (t === 'host') { room.hostId = tg.id; env.notice(room, '👑 ' + tg.name + ' agora é o anfitrião.'); return true; }
+      env.kicked(tg, room); remove(room, tg.id); return true;
+    }
+    if (t === 'level') {
+      if (ph === 'pick' && myTurn && room.mode !== 'provavel' && (m.level === 'misto' || LV.indexOf(m.level) >= 0)) { room.level = m.level; return true; }
+      return false;
+    }
+    if (t === 'pick') {
+      if (ph !== 'pick' || !myTurn) return false;
+      if (room.mode === 'provavel') {
+        if (m.type !== 'q') return false;
+        room.voters = room.players.map(function (p) { return p.id; }); room.votes = {}; room.type = 'q'; room.text = drawQ(room); room.phase = 'poll';
+        setTm(room, 30000, function () { if (room.phase === 'poll') resolvePoll(room); });
+        return true;
+      }
+      var ty = m.type;
+      if (room.mode === 'roleta') { if (ty !== 'r') return false; ty = env.rint(2) ? 'v' : 'd'; }
+      else if (ty !== 'v' && ty !== 'd') return false;
+      enterShow(room, ty, draw(room, ty)); return true;
+    }
+    if (t === 'swap') {
+      if (ph !== 'show' || !myTurn || me.swaps >= room.limit) re
